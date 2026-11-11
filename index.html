@@ -402,7 +402,7 @@
           <span class="brand-logo-pill">SERVO</span>
           <div>
             <h1 class="h6 mb-0 fw-bold tracking-wide text-white">LUBRICANTS ENTERPRISE ANALYTICS & PIVOT ENGINE</h1>
-            <span class="badge badge-servo-orange" style="font-size:0.65rem;">Durgapur LuRSA</span>
+            <span class="badge badge-servo-orange" style="font-size:0.65rem;">Durgapur Division & Regional Portal</span>
           </div>
         </div>
       </div>
@@ -448,7 +448,7 @@
       <!-- ========================================================================= -->
       <div class="tab-pane fade show active" id="tab-primary-pane" role="tabpanel">
         
-        <!-- 1. FILTER BAR AT THE TOP -->
+        <!-- 1. FILTER BAR AT THE TOP (ALL MULTI-SELECT WITH INDIVIDUAL CHECKBOXES) -->
         <div class="filter-panel shadow-sm">
           <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
             <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
@@ -645,7 +645,7 @@
             </div>
             <div class="col-6 col-md-4 col-xl-2">
               <div class="kpi-card kpi-purple">
-                <div class="kpi-title">Major Product Segment 26-27</div>
+                <div class="kpi-title">Major Product Segment</div>
                 <div class="kpi-value text-truncate" style="font-size: 1.25rem;" id="kpiPriMajorProdSeg">Loading...</div>
                 <small id="kpiPriMajorProdSegVol" class="fw-bold text-muted">0 KL (0.0%)</small>
               </div>
@@ -669,7 +669,7 @@
             </div>
           </div>
 
-          <!-- Row 2: BOTH CHARTS SIDE BY SIDE -->
+          <!-- Row 2: BOTH CHARTS SIDE BY SIDE (Segmentation Mix & Monthly Upliftment Distribution excluding Special + Incentive Lost) -->
           <div class="row g-3 mb-3">
             <div class="col-12 col-lg-6">
               <div class="dashboard-card p-3 h-100">
@@ -696,7 +696,7 @@
                 <div style="height: 210px; position: relative;">
                   <canvas id="primaryUpliftmentChart"></canvas>
                 </div>
-                <div class="mt-2 pt-1 border-top d-flex justify-content-around text-center" style="font-size: 0.75rem;" id="incentiveLostSummary"></div>
+                <div class="mt-2 pt-1 border-top d-flex justify-content-between text-center" style="font-size: 0.65rem;" id="incentiveLostSummary"></div>
               </div>
             </div>
           </div>
@@ -733,7 +733,7 @@
             </div>
           </div>
 
-          <!-- Row 4: Product Segment Performance & Servo vs Genuine vs Industrial (FY 25-26 vs FY 26-27 Comparison) -->
+          <!-- Row 4: Product Segment Performance & Servo vs Genuine vs Industrial -->
           <div class="row g-3 mb-3">
             <div class="col-12 col-lg-7">
               <div class="dashboard-card p-3 h-100">
@@ -752,7 +752,7 @@
               <div class="dashboard-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <h6 class="fw-bold text-dark mb-0">
-                    <i class="fa-solid fa-shield-halved text-success me-2"></i>Servo vs Genuine vs Industrial (FY 25-26 vs FY 26-27)
+                    <i class="fa-solid fa-shield-halved text-success me-2"></i>Servo vs Genuine vs Industrial
                   </h6>
                 </div>
                 <div style="height: 250px; position: relative;">
@@ -770,7 +770,7 @@
       <!-- ========================================================================= -->
       <div class="tab-pane fade" id="tab-secondary-pane" role="tabpanel">
         
-        <!-- 1. FILTER BAR AT THE TOP -->
+        <!-- 1. FILTER BAR AT THE TOP (ALL MULTI-SELECT WITH INDIVIDUAL CHECKBOXES) -->
         <div class="filter-panel shadow-sm">
           <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
             <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
@@ -906,7 +906,7 @@
           </div>
         </div>
 
-        <!-- 2. CAPTURE AREA (STARTING FROM BELOW THE FILTER BAR) -->
+        <!-- 2. CAPTURE AREA (STARTING FROM BELOW THE FILTER BAR) — INCLUDES PIVOT MATRIX -->
         <div id="secondaryExportCaptureArea" class="capture-container">
           <!-- Secondary KPI Strip -->
           <div class="row g-2 mb-3">
@@ -1769,7 +1769,6 @@
     }
 
     function initializeMultiStockistControls() {
-      // Delegate to central multi-select init
       initializeAllMultiSelects();
     }
 
@@ -1854,11 +1853,12 @@
       setText('sMonthSelectedLabel', label);
     }
 
+    /* Helper builder for secondary/primary multi-select grids */
     function populateMultiSelectGrid(gridId, uniqueValues, selectedSet, labelId, allName) {
       const grid = document.getElementById(gridId);
       if (!grid) return;
       grid.innerHTML = '';
-      uniqueValues.forEach(val => {
+      uniqueValues.filter(Boolean).sort().forEach(val => {
         const isChecked = selectedSet.has(val);
         const label = document.createElement('label');
         label.className = 'checkbox-item-label';
@@ -2028,7 +2028,7 @@
                 const headerKey = headers[idx] || `col_${idx}`;
                 const cellVal = cell ? (cell.v !== null && cell.v !== undefined ? cell.v : (cell.f || "")) : "";
                 rowObj[headerKey] = cellVal;
-                // Expose raw index exactly for Column U (index 20) mapping
+                // Expose raw index exactly for strict column U (20) extraction
                 rowObj[`__COL_${idx}`] = cellVal;
                 if (cellVal !== "") hasData = true;
               });
@@ -2087,7 +2087,7 @@
 
               const prodSegment = (row['Product segment 26-27'] || row['Product Segment'] || seg).toString().trim();
               
-              // Column U strictly parsed using raw column index 20
+              // STRCIT COLUMN U EXTRACTION (Index 20)
               const colUVal = (row['__COL_20'] || row['Servo vs Genuine vs Industrial'] || "Servo").toString().trim();
               let servoTypeNorm = "Servo";
               const uUpper = colUVal.toUpperCase();
@@ -2268,6 +2268,7 @@
         premTargetRecords = baseForComparison.filter(d => d.FY === 'FY 25-26');
         premFYBadgeText = "FY 25-26";
       } else {
+        // Includes 'ALL' or 'FY 26-27'
         premTargetRecords = baseForComparison.filter(d => d.FY === 'FY 26-27');
         premFYBadgeText = "FY 26-27";
       }
@@ -2298,12 +2299,12 @@
 
       setText('kpiPriTargetVol', formatVol(targetKL));
       
-      // FIXED ID MATCHING FOR PREMIUM RATIO & VOLUME
+      // Update Premium Ratio Elements via correct ID
       setText('kpiPriPremRatio', formatPct(premRatio));
-      const premElem = document.getElementById('kpiPriPremRatio');
-      if (premElem) premElem.className = 'kpi-value text-success';
-      setText('kpiPriPremVol', `${formatVol(premKL)} KL`);
+      const premRatioElem = document.getElementById('kpiPriPremRatio');
+      if (premRatioElem) premRatioElem.className = 'kpi-value text-success';
       setText('kpiPremFYLabel', premFYBadgeText);
+      setText('kpiPriPremVol', `${formatVol(premKL)} KL`);
 
       setText('kpiPriTargetStatus', `${formatVol(volFY26)} / ${formatVol(targetKL)} KL`);
       setText('kpiPriFY25Vol', formatVol(volFY25));
@@ -2479,7 +2480,8 @@
       const chartData = getBreakdownData(selectedFY);
 
       let v1_15 = 0;
-      let v16_25 = 0;
+      let v16_20 = 0;
+      let v21_25 = 0;
       let v26_end = 0;
       let totalKL = 0;
 
@@ -2490,23 +2492,28 @@
         totalKL += vol;
         if (day <= 15) {
           v1_15 += vol;
+        } else if (day <= 20) {
+          v16_20 += vol;
         } else if (day <= 25) {
-          v16_25 += vol;
+          v21_25 += vol;
         } else {
           v26_end += vol;
         }
       });
 
-      const incentive16_25 = v16_25 * 1000 * 0.5;
+      const incentive16_20 = v16_20 * 1000 * 0.5;
+      const incentive21_25 = v21_25 * 1000 * 1.0;
       const incentive26_end = v26_end * 1000 * 1.5;
 
       const p1 = totalKL > 0 ? ((v1_15 / totalKL) * 100).toFixed(1) : "0.0";
-      const p2 = totalKL > 0 ? ((v16_25 / totalKL) * 100).toFixed(1) : "0.0";
-      const p3 = totalKL > 0 ? ((v26_end / totalKL) * 100).toFixed(1) : "0.0";
+      const p2 = totalKL > 0 ? ((v16_20 / totalKL) * 100).toFixed(1) : "0.0";
+      const p3 = totalKL > 0 ? ((v21_25 / totalKL) * 100).toFixed(1) : "0.0";
+      const p4 = totalKL > 0 ? ((v26_end / totalKL) * 100).toFixed(1) : "0.0";
 
       setHTML('incentiveLostSummary', `
-        <div><span class="text-muted">16-25th Lost:</span> <strong class="text-danger">₹${Math.round(incentive16_25).toLocaleString('en-IN')}</strong></div>
-        <div><span class="text-muted">26th-End Lost:</span> <strong class="text-danger">₹${Math.round(incentive26_end).toLocaleString('en-IN')}</strong></div>
+        <div class="d-flex flex-column"><span class="text-muted" style="font-size:0.65rem;">16-20th Lost</span> <strong class="text-danger">₹${Math.round(incentive16_20).toLocaleString('en-IN')}</strong></div>
+        <div class="d-flex flex-column"><span class="text-muted" style="font-size:0.65rem;">21-25th Lost</span> <strong class="text-danger">₹${Math.round(incentive21_25).toLocaleString('en-IN')}</strong></div>
+        <div class="d-flex flex-column"><span class="text-muted" style="font-size:0.65rem;">26th-End Lost</span> <strong class="text-danger">₹${Math.round(incentive26_end).toLocaleString('en-IN')}</strong></div>
       `);
 
       primaryUpliftmentChartInstance = new Chart(ctx, {
@@ -2514,12 +2521,13 @@
         data: {
           labels: [
             `1st - 15th (${p1}%)`,
-            `16th - 25th (${p2}%)`,
-            `26th - End (${p3}%)`
+            `16th - 20th (${p2}%)`,
+            `21st - 25th (${p3}%)`,
+            `26th - End (${p4}%)`
           ],
           datasets: [{
-            data: [Math.round(v1_15), Math.round(v16_25), Math.round(v26_end)],
-            backgroundColor: ['#0284c7', '#ff6600', '#002b49']
+            data: [Math.round(v1_15), Math.round(v16_20), Math.round(v21_25), Math.round(v26_end)],
+            backgroundColor: ['#0284c7', '#f59e0b', '#ff6600', '#002b49']
           }]
         },
         options: {
@@ -2536,8 +2544,10 @@
                   const pct = totalKL > 0 ? ((val / totalKL) * 100).toFixed(1) : "0.0";
                   let extraText = "";
                   if (idx === 1) {
-                    extraText = ` | Incentive Lost: ₹${Math.round(incentive16_25).toLocaleString('en-IN')}`;
+                    extraText = ` | Incentive Lost: ₹${Math.round(incentive16_20).toLocaleString('en-IN')}`;
                   } else if (idx === 2) {
+                    extraText = ` | Incentive Lost: ₹${Math.round(incentive21_25).toLocaleString('en-IN')}`;
+                  } else if (idx === 3) {
                     extraText = ` | Incentive Lost: ₹${Math.round(incentive26_end).toLocaleString('en-IN')}`;
                   }
                   return ` ${context.label}: ${formatVol(val)} KL (${pct}%)${extraText}`;
@@ -2549,6 +2559,7 @@
       });
     }
 
+    // Servo vs Genuine vs Industrial comparing FY 25-26 vs FY 26-27 (Strict Column U)
     function renderServoGenuineIndustrialChart() {
       const ctx = document.getElementById('servoGenuineIndustrialChart');
       if (!ctx) return;

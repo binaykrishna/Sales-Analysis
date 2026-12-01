@@ -448,7 +448,7 @@
       <!-- ========================================================================= -->
       <div class="tab-pane fade show active" id="tab-primary-pane" role="tabpanel">
         
-        <!-- 1. FILTER BAR AT THE TOP (ALL MULTI-SELECT WITH INDIVIDUAL CHECKBOXES) -->
+        <!-- 1. FILTER BAR AT THE TOP -->
         <div class="filter-panel shadow-sm">
           <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
             <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
@@ -669,7 +669,7 @@
             </div>
           </div>
 
-          <!-- Row 2: BOTH CHARTS SIDE BY SIDE (Segmentation Mix & Monthly Upliftment Distribution excluding Special + Incentive Lost) -->
+          <!-- Row 2: BOTH CHARTS SIDE BY SIDE -->
           <div class="row g-3 mb-3">
             <div class="col-12 col-lg-6">
               <div class="dashboard-card p-3 h-100">
@@ -696,7 +696,7 @@
                 <div style="height: 210px; position: relative;">
                   <canvas id="primaryUpliftmentChart"></canvas>
                 </div>
-                <div class="mt-2 pt-1 border-top d-flex justify-content-between text-center" style="font-size: 0.65rem;" id="incentiveLostSummary"></div>
+                <div class="mt-2 pt-1 border-top d-flex justify-content-between text-center" style="font-size: 0.72rem;" id="incentiveLostSummary"></div>
               </div>
             </div>
           </div>
@@ -752,7 +752,7 @@
               <div class="dashboard-card p-3 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <h6 class="fw-bold text-dark mb-0">
-                    <i class="fa-solid fa-shield-halved text-success me-2"></i>Servo vs Genuine vs Industrial
+                    <i class="fa-solid fa-shield-halved text-success me-2"></i>Servo vs Genuine vs Industrial (FY 25-26 vs FY 26-27)
                   </h6>
                 </div>
                 <div style="height: 250px; position: relative;">
@@ -770,7 +770,7 @@
       <!-- ========================================================================= -->
       <div class="tab-pane fade" id="tab-secondary-pane" role="tabpanel">
         
-        <!-- 1. FILTER BAR AT THE TOP (ALL MULTI-SELECT WITH INDIVIDUAL CHECKBOXES) -->
+        <!-- 1. FILTER BAR AT THE TOP -->
         <div class="filter-panel shadow-sm">
           <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
             <div class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.88rem;">
@@ -1230,7 +1230,6 @@
     let allSecondaryStockists = [];
     let selectedSecondaryStockists = new Set();
 
-    // Multi-select tracking sets for Primary filters
     let selectedPrimaryProdSegments = new Set();
     let allPrimaryProdSegments = [];
 
@@ -1243,7 +1242,6 @@
     let selectedPrimaryPackSizes = new Set();
     let allPrimaryPackSizes = [];
 
-    // Multi-select tracking sets for Secondary filters
     let selectedSecondaryProdSegments = new Set();
     let allSecondaryProdSegments = [];
 
@@ -1286,14 +1284,104 @@
       7: "JUL", 8: "AUG", 9: "SEP", 10: "OCT", 11: "NOV", 12: "DEC"
     };
 
+    function parseCleanNum(val) {
+      if (val === null || val === undefined || val === "") return NaN;
+      if (typeof val === 'number') return val;
+      const cleaned = val.toString().replace(/,/g, '').trim();
+      return cleaned === "" ? NaN : parseFloat(cleaned);
+    }
+
+    function getColVal(row, candidates) {
+      const keys = Object.keys(row);
+      for (const cand of candidates) {
+        if (row[cand] !== undefined && row[cand] !== "") return row[cand];
+        const normCand = cand.toLowerCase().replace(/\s+/g, '');
+        const matchedKey = keys.find(k => k.toLowerCase().replace(/\s+/g, '') === normCand);
+        if (matchedKey && row[matchedKey] !== undefined && row[matchedKey] !== "") {
+          return row[matchedKey];
+        }
+      }
+      return "";
+    }
+
     function normalizeMonth(m) {
       if (!m && m !== 0) return "APR";
-      if (!isNaN(m)) {
+      if (typeof m === 'number' || (!isNaN(m) && m.toString().trim() !== "")) {
         const num = parseInt(m, 10);
         return NUMERIC_MONTH_MAP[num] || "APR";
       }
-      const str = m.toString().trim().toUpperCase().substring(0, 3);
-      return MONTH_ORDER.includes(str) ? str : "APR";
+      const s = m.toString().trim();
+      if (s.startsWith("Date(") && s.endsWith(")")) {
+        const parts = s.slice(5, -1).split(',');
+        if (parts.length >= 2) {
+          const mNum = parseInt(parts[1].trim(), 10) + 1;
+          return NUMERIC_MONTH_MAP[mNum] || "APR";
+        }
+      }
+      const upper3 = s.toUpperCase().substring(0, 3);
+      if (MONTH_ORDER.includes(upper3)) return upper3;
+
+      const dt = new Date(s);
+      if (!isNaN(dt.getTime())) {
+        return NUMERIC_MONTH_MAP[dt.getMonth() + 1] || "APR";
+      }
+      return "APR";
+    }
+
+    function parseSecondaryRow(row, fyLabel) {
+      const rawStk = getColVal(row, ['Stockist Name', 'Stockist', 'PARENT STOCKIST', 'Distributor Name']);
+      const rawCust = getColVal(row, ['Customer Name', 'Customer', 'COUNTER NAME', 'Retailer Name']);
+
+      const stkStr = rawStk.toString().trim();
+      const custStr = rawCust.toString().trim();
+      if (
+        (!stkStr && !custStr) ||
+        /^(grand\s*)?total$/i.test(stkStr) ||
+        /^(grand\s*)?total$/i.test(custStr)
+      ) {
+        return null;
+      }
+
+      const rawGrp = (getColVal(row, ['Customer Group', 'Group', 'CHANNEL', 'Channel']) || "Dealer").toString().trim();
+      const ssf = (getColVal(row, ['SSF Name', 'SSF', 'FSO', 'Salesman']) || "Representative").toString().trim();
+      const rawMonth = getColVal(row, ['Month', 'BILLING MONTH', 'Invoice Date', 'Inv Date', 'Date']);
+      const prodSegment = (getColVal(row, ['Product segment 26-27', 'Product Segment', 'Product Group', 'Trade Category']) || "OTHER").toString().trim();
+
+      let grpNorm = rawGrp;
+      const gUpper = rawGrp.toUpperCase();
+      if (gUpper === 'DEALER' || gUpper === 'RO') grpNorm = 'Dealer';
+      else if (gUpper.includes('BAZAAR') || gUpper.includes('SERVOXPERT')) grpNorm = 'BAZAAR + SERVOXPERT';
+      else if (gUpper.includes('FLEET')) grpNorm = 'FLEET';
+      else if (gUpper.includes('OEM')) grpNorm = 'OEM';
+
+      const rawLtr = getColVal(row, [
+        'Product Quantity(L/Kg)', 'Base UOM Qty(L/Kg)', 'TOTAL VOLUME (L/KG)',
+        'Volume (L)', 'Volume(L)', 'Qty (L)', 'Quantity (L/Kg)', 'Litres'
+      ]);
+      const rawKL = getColVal(row, ['VOL IN KL', 'KL', 'Volume (KL)', 'Volume(KL)', 'Qty in KL']);
+
+      const parsedLtr = parseCleanNum(rawLtr);
+      const parsedKL = parseCleanNum(rawKL);
+
+      let volKL = 0;
+      if (!isNaN(parsedLtr)) {
+        volKL = parsedLtr / 1000;
+      } else if (!isNaN(parsedKL)) {
+        volKL = parsedKL;
+      }
+
+      return {
+        FY: fyLabel,
+        Month: normalizeMonth(rawMonth),
+        Stockist: stkStr || "Unknown Stockist",
+        CustomerName: custStr || "Retail Counter",
+        CustomerGroup: grpNorm,
+        ProductSegment: prodSegment || "OTHER",
+        SSF: ssf,
+        Segment: (getColVal(row, ['Trade Category', 'Product Group']) || "Commercial Lube").toString().trim(),
+        ProductName: (getColVal(row, ['Product Name', 'SKU Name', 'Description']) || "SERVO Grade").toString().trim(),
+        volumeKL: volKL
+      };
     }
 
     function extractDayFromDate(dateVal) {
@@ -1729,7 +1817,6 @@
        MULTI-SELECT CONTROLS BUILDERS
        ========================================================= */
     function initializeAllMultiSelects() {
-      // Setup Primary
       allPrimaryStockists = [...new Set(primaryDataStore.map(d => d.Stockist))].filter(Boolean).sort();
       selectedPrimaryStockists = new Set(allPrimaryStockists);
       populateMultiSelectGrid('pStockistCheckboxGrid', allPrimaryStockists, selectedPrimaryStockists, 'pStockistSelectedLabel', 'All Stockists');
@@ -1750,7 +1837,6 @@
       selectedPrimaryPackSizes = new Set(allPrimaryPackSizes);
       populateMultiSelectGrid('pPackSizeCheckboxGrid', allPrimaryPackSizes, selectedPrimaryPackSizes, 'pPackSizeSelectedLabel', 'All');
 
-      // Setup Secondary
       allSecondaryStockists = [...new Set(secondaryDataStore.map(d => d.Stockist))].filter(Boolean).sort();
       selectedSecondaryStockists = new Set(allSecondaryStockists);
       populateMultiSelectGrid('sStockistCheckboxGrid', allSecondaryStockists, selectedSecondaryStockists, 'sStockistSelectedLabel', 'All Stockists');
@@ -1766,10 +1852,6 @@
       allSecondarySSFs = [...new Set(secondaryDataStore.map(d => d.SSF))].filter(Boolean).sort();
       selectedSecondarySSFs = new Set(allSecondarySSFs);
       populateMultiSelectGrid('sSSFCheckboxGrid', allSecondarySSFs, selectedSecondarySSFs, 'sSSFSelectedLabel', 'All');
-    }
-
-    function initializeMultiStockistControls() {
-      initializeAllMultiSelects();
     }
 
     function initializeMonthDropdowns() {
@@ -1853,7 +1935,6 @@
       setText('sMonthSelectedLabel', label);
     }
 
-    /* Helper builder for secondary/primary multi-select grids */
     function populateMultiSelectGrid(gridId, uniqueValues, selectedSet, labelId, allName) {
       const grid = document.getElementById(gridId);
       if (!grid) return;
@@ -2028,7 +2109,6 @@
                 const headerKey = headers[idx] || `col_${idx}`;
                 const cellVal = cell ? (cell.v !== null && cell.v !== undefined ? cell.v : (cell.f || "")) : "";
                 rowObj[headerKey] = cellVal;
-                // Expose raw index exactly for strict column U (20) extraction
                 rowObj[`__COL_${idx}`] = cellVal;
                 if (cellVal !== "") hasData = true;
               });
@@ -2087,7 +2167,7 @@
 
               const prodSegment = (row['Product segment 26-27'] || row['Product Segment'] || seg).toString().trim();
               
-              // STRCIT COLUMN U EXTRACTION (Index 20)
+              // STRICT COLUMN U EXTRACTION (Index 20)
               const colUVal = (row['__COL_20'] || row['Servo vs Genuine vs Industrial'] || "Servo").toString().trim();
               let servoTypeNorm = "Servo";
               const uUpper = colUVal.toUpperCase();
@@ -2097,8 +2177,8 @@
               else servoTypeNorm = colUVal || "Servo";
 
               const psize = (row['PackSize'] || row['PACK SIZE'] || "210 L").toString().trim();
-              const qty = parseFloat(row['Invoiced Quantity'] || row['Billing qty in SKU'] || 1);
-              const kl = parseFloat(row['KL'] || row['VOL IN KL'] || row['Volume (KL)'] || (qty * 0.05));
+              const qty = parseCleanNum(row['Invoiced Quantity'] || row['Billing qty in SKU'] || 1);
+              const kl = parseCleanNum(row['KL'] || row['VOL IN KL'] || row['Volume (KL)'] || (qty * 0.05));
 
               newPrimary.push({
                 FY: item.fy,
@@ -2121,39 +2201,8 @@
             totalPRecords += records.length;
           } else {
             records.forEach(row => {
-              const rawStk = row['Stockist Name'] || row['Stockist'] || row['PARENT STOCKIST'] || "Unknown Stockist";
-              const rawCust = row['Customer Name'] || row['Customer'] || row['COUNTER NAME'] || "Retail Counter";
-              const rawGrp = (row['Customer Group'] || row['Group'] || row['CHANNEL'] || "Dealer").toString().trim();
-              const ssf = (row['SSF Name'] || row['SSF'] || row['FSO'] || "Representative").toString().trim();
-              const rawMonth = row['Month'] || row['BILLING MONTH'];
-              const prodSegment = (row['Product segment 26-27'] || row['Product Segment'] || row['Product Group'] || row['Trade Category'] || "OTHER").toString().trim();
-
-              let grpNorm = rawGrp;
-              if (rawGrp.toLowerCase() === 'dealer') {
-                grpNorm = 'Dealer';
-              } else if (rawGrp.toUpperCase().includes('BAZAAR') || rawGrp.toUpperCase().includes('SERVOXPERT')) {
-                grpNorm = 'BAZAAR + SERVOXPERT';
-              } else if (rawGrp.toUpperCase() === 'FLEET') {
-                grpNorm = 'FLEET';
-              } else if (rawGrp.toUpperCase() === 'OEM') {
-                grpNorm = 'OEM';
-              }
-
-              const volLtr = parseFloat(row['Product Quantity(L/Kg)'] || row['Base UOM Qty(L/Kg)'] || row['TOTAL VOLUME (L/KG)'] || 0);
-              const volKL = volLtr > 0 ? (volLtr / 1000) : parseFloat(row['VOL IN KL'] || 0.05);
-
-              newSecondary.push({
-                FY: item.fy,
-                Month: normalizeMonth(rawMonth),
-                Stockist: rawStk.toString().trim(),
-                CustomerName: rawCust.toString().trim(),
-                CustomerGroup: grpNorm,
-                ProductSegment: prodSegment || "OTHER",
-                SSF: ssf,
-                Segment: (row['Trade Category'] || row['Product Group'] || "Commercial Lube").toString().trim(),
-                ProductName: (row['Product Name'] || row['SKU Name'] || "SERVO Grade").toString().trim(),
-                volumeKL: isNaN(volKL) ? 0 : volKL
-              });
+              const parsed = parseSecondaryRow(row, item.fy);
+              if (parsed) newSecondary.push(parsed);
             });
             totalSRecords += records.length;
           }
@@ -2268,7 +2317,6 @@
         premTargetRecords = baseForComparison.filter(d => d.FY === 'FY 25-26');
         premFYBadgeText = "FY 25-26";
       } else {
-        // Includes 'ALL' or 'FY 26-27'
         premTargetRecords = baseForComparison.filter(d => d.FY === 'FY 26-27');
         premFYBadgeText = "FY 26-27";
       }
@@ -2298,15 +2346,12 @@
       const majorProdSegPct = totalProdSegKL > 0 ? ((maxProdSegKL / totalProdSegKL) * 100) : 0;
 
       setText('kpiPriTargetVol', formatVol(targetKL));
-      
-      // Update Premium Ratio Elements via correct ID
       setText('kpiPriPremRatio', formatPct(premRatio));
       const premRatioElem = document.getElementById('kpiPriPremRatio');
       if (premRatioElem) premRatioElem.className = 'kpi-value text-success';
       setText('kpiPremFYLabel', premFYBadgeText);
       setText('kpiPriPremVol', `${formatVol(premKL)} KL`);
 
-      setText('kpiPriTargetStatus', `${formatVol(volFY26)} / ${formatVol(targetKL)} KL`);
       setText('kpiPriFY25Vol', formatVol(volFY25));
       setText('kpiPriFY26Vol', formatVol(volFY26));
       
@@ -2559,7 +2604,6 @@
       });
     }
 
-    // Servo vs Genuine vs Industrial comparing FY 25-26 vs FY 26-27 (Strict Column U)
     function renderServoGenuineIndustrialChart() {
       const ctx = document.getElementById('servoGenuineIndustrialChart');
       if (!ctx) return;
@@ -3378,7 +3422,6 @@
             const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: "" });
             if (rawRows.length <= 1) return;
             const headers = rawRows[0] || [];
-            // STRICT COLUMN U extraction via raw index 20
             const colUName = headers.length >= 21 ? headers[20] : "Column U";
 
             const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
@@ -3396,12 +3439,12 @@
               let servoTypeNorm = "Servo";
               const uUpper = colUVal.toUpperCase();
               if (uUpper.includes('GENUINE') || uUpper.includes('OEM')) servoTypeNorm = "Genuine";
-              else if (uUpper.includes('INDUSTRIAL') || uUpper.includes('HYDRASHAKTI')) servoTypeNorm = "Industrial";
+              else if (uUpper.includes('IND') || uUpper.includes('HYDRASHAKTI')) servoTypeNorm = "Industrial";
               else if (uUpper.includes('SERVO')) servoTypeNorm = "Servo";
               else servoTypeNorm = colUVal || "Servo";
 
-              const qty = parseFloat(row['Invoiced Quantity'] || row['Billing qty in SKU'] || 1);
-              const vol = parseFloat(row['KL'] || row['VOL IN KL'] || (qty * 0.05));
+              const qty = parseCleanNum(row['Invoiced Quantity'] || row['Billing qty in SKU'] || 1);
+              const vol = parseCleanNum(row['KL'] || row['VOL IN KL'] || (qty * 0.05));
 
               parsedRecords.push({
                 FY: fy,
@@ -3453,34 +3496,8 @@
 
             json.forEach(row => {
               const fy = row['FY'] || row['Financial Year'] || (sheetName.includes('26-27') ? 'FY 26-27' : 'FY 25-26');
-              const volLtr = parseFloat(row['Product Quantity(L/Kg)'] || row['Base UOM Qty(L/Kg)'] || 0);
-              const volKL = volLtr > 0 ? (volLtr / 1000) : 0.05;
-              const rawGrp = (row['Customer Group'] || "Dealer").toString().trim();
-              const prodSegment = (row['Product segment 26-27'] || row['Product Segment'] || row['Product Group'] || row['Trade Category'] || "OTHER").toString().trim();
-
-              let grpNorm = rawGrp;
-              if (rawGrp.toLowerCase() === 'dealer') {
-                grpNorm = 'Dealer';
-              } else if (rawGrp.toUpperCase().includes('BAZAAR') || rawGrp.toUpperCase().includes('SERVOXPERT')) {
-                grpNorm = 'BAZAAR + SERVOXPERT';
-              } else if (rawGrp.toUpperCase() === 'FLEET') {
-                grpNorm = 'FLEET';
-              } else if (rawGrp.toUpperCase() === 'OEM') {
-                grpNorm = 'OEM';
-              }
-
-              parsedRecords.push({
-                FY: fy,
-                Month: normalizeMonth(row['Month']),
-                Stockist: (row['Stockist Name'] || row['Stockist'] || "Stockist").toString().trim(),
-                CustomerName: (row['Customer Name'] || "Customer").toString().trim(),
-                CustomerGroup: grpNorm,
-                ProductSegment: prodSegment || "OTHER",
-                SSF: (row['SSF Name'] || "Representative").toString().trim(),
-                Segment: (row['Trade Category'] || row['Product Group'] || "Commercial Lube").toString().trim(),
-                ProductName: (row['Product Name'] || row['SKU Name'] || "SERVO Grade").toString().trim(),
-                volumeKL: isNaN(volKL) ? 0 : volKL
-              });
+              const parsed = parseSecondaryRow(row, fy);
+              if (parsed) parsedRecords.push(parsed);
             });
           });
 
